@@ -1550,3 +1550,52 @@ def test_the_service_reports_every_run_and_says_so_when_there_was_none(tmp_path:
 
     assert "mt5: nothing new" in sent[0].message
     assert "no result at all" in sent[1].message
+
+
+def test_the_outside_check_hears_a_running_service_even_when_it_is_degraded(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    healthchecks.io is for an outage of the service or the machine (operator,
+    2026-11-30). A degraded verdict - confirmed originals waiting for a purge - goes
+    to the operator by Telegram and to the park check by the route. Withheld for it,
+    the check went DOWN on 2026-11-30.
+    """
+    import asyncio
+
+    from python.packages import package_service as service_module
+    from python.packages.package_service import PackageService
+
+    service = PackageService(PackagesConfig(
+        output_dir=str(tmp_path / "p"), originals_dir=str(tmp_path / "o"),
+        heartbeat_url="https://hc-ping.example/check"), {})
+    monkeypatch.setattr(service_module.lifecycle, "health", lambda config, store: {
+        "status": "degraded", "reasons": ["disposable_large"]})
+    pinged: List[str] = []
+
+    class Response:
+        status = 200
+
+        async def __aenter__(self) -> "Response":
+            return self
+
+        async def __aexit__(self, *exc: Any) -> bool:
+            return False
+
+    class Session:
+        def get(self, url: str) -> Response:
+            pinged.append(url)
+            return Response()
+
+    asyncio.run(service.heartbeat().beat(Session()))
+
+    assert service.health()["status"] == "degraded"
+    assert pinged == ["https://hc-ping.example/check"]
+    assert service.status()["heartbeat"]["sent"] == 1
+    assert service.status()["heartbeat"]["withheld"] == 0
+
+
+def test_no_heartbeat_without_an_address(tmp_path: Path) -> None:
+    from python.packages.package_service import PackageService
+
+    assert PackageService(PackagesConfig(output_dir=str(tmp_path / "p"),
+                                         originals_dir=str(tmp_path / "o")), {}).heartbeat() is None

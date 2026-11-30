@@ -9,10 +9,11 @@ megabytes: whatever the collector needs in those seconds, it gets first. Packing
 and housekeeping run in worker threads, so the API keeps answering.
 
 Every few minutes the housekeeping settles the folders (lifecycle.py), takes the
-verdict, and warns: by Telegram to the operator, at most once a day per reason,
-and by withholding the ping to the outside check, which is how FiniexTestingIDE's
-basic check learns of it. The service only ever SENDS to Telegram; the collector
-polls the same bot for commands, and a second poller would take its updates.
+verdict, and warns by Telegram to the operator, at most once a day per reason;
+FiniexTestingIDE's park check reads the verdict on `/v1/packages/health`. The ping
+to the outside check is not withheld for it: that check is for an outage of the
+service or the machine (`liveness()`). The service only ever SENDS to Telegram; the
+collector polls the same bot for commands, and a second poller would take its updates.
 
 Location: python/packages/package_service.py
 """
@@ -200,8 +201,30 @@ class PackageService:
         }
 
     def health(self) -> Dict[str, Any]:
-        """The verdict the heartbeat and the alerts go by."""
+        """The verdict the route and the alerts go by."""
         return lifecycle.health(self._config, self._store)
+
+    def liveness(self) -> Dict[str, Any]:
+        """
+        What the outside check goes by: that the service runs, not that it is healthy.
+
+        healthchecks.io is for an outage of the machine or the service (operator,
+        2026-11-30). Every reason `/v1/packages/health` can name - a disk filling,
+        originals waiting for a purge, a receipt overdue, a run refused or failed -
+        is housekeeping: it reaches the operator by Telegram, once a day per reason,
+        and FiniexTestingIDE's park check reads the route itself. Withheld for such a
+        reason, the check went DOWN on 2026-11-30 over confirmed originals waiting
+        for a purge. A beat that goes out at all proves the process and its loop run.
+        """
+        return {"status": "ok", "reasons": []}
+
+    def heartbeat(self) -> Optional[Heartbeat]:
+        """The outside check's heartbeat, or None when no address is configured."""
+        if not self._config.heartbeat_url:
+            return None
+        return Heartbeat(url=self._config.heartbeat_url,
+                         interval_seconds=self._config.heartbeat_interval_seconds,
+                         health_provider=self.liveness, stats=self._stats)
 
     # ----------------------------------------------------------- schedule
 
@@ -416,11 +439,9 @@ class PackageService:
             log_level="warning", access_log=False))
         tasks = [asyncio.create_task(self._schedule()),
                  asyncio.create_task(self._housekeeping_loop())]
-        if self._config.heartbeat_url:
-            tasks.append(asyncio.create_task(Heartbeat(
-                url=self._config.heartbeat_url,
-                interval_seconds=self._config.heartbeat_interval_seconds,
-                health_provider=self.health, stats=self._stats).run()))
+        heartbeat = self.heartbeat()
+        if heartbeat is not None:
+            tasks.append(asyncio.create_task(heartbeat.run()))
         try:
             await server.serve()
         finally:

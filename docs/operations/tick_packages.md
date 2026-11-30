@@ -316,8 +316,12 @@ its own folders default to `./data/packages` and `./data/originals` under its ch
   the reason it was refused or failed; then the room the originals take and the disk's free
   share. INFO when all went well, WARNING otherwise. Every week, so that silence is never the
   only sign of a run. A `pack` by hand reports to its console, not to Telegram.
-- **The heartbeat** pings the outside check only while health is `ok`, the collector's pattern,
-  and is a credential like the bot token: `user_configs/` only.
+- **The heartbeat** pings the outside check while the service runs, whatever its health: that
+  check is for an outage of the service or the machine. A reason on `/v1/packages/health` goes to
+  the operator by Telegram and to FiniexTestingIDE's park check through the route. Until
+  2026-11-30 it pinged only while `ok`, the collector's pattern, and confirmed originals waiting
+  for a purge took the check DOWN. The address is a credential like the bot token:
+  `user_configs/` only.
 - `paths.logs_dir` stays at its default: the service's log is its own, under its own checkout,
   and never the collector's.
 

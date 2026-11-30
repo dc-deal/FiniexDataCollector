@@ -11,7 +11,9 @@ machine all reach the operator's phone without any of them having to speak.
 Which makes withholding the signal the whole mechanism. A heartbeat goes out
 only while `/v1/health` says `ok`; anything else stays silent and the check
 fires. That is why this asks the same provider the route serves, rather than
-judging health a second time.
+judging health a second time. The package service hands it a liveness provider
+instead (2026-11-30): every reason its verdict can name is housekeeping, not an
+outage, and the check is for outages.
 
 The address is a credential: whoever holds it can report this collector healthy.
 It is never logged, and `/v1/configs` masks it by its key name.

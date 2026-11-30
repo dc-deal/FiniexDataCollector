@@ -113,10 +113,11 @@ The service takes its verdict every ten minutes. `degraded`, with a reason:
 | `last_run_failed`, `last_run_refused` | a collector's latest packing run failed, or refused to start |
 
 The operator hears of it by Telegram, at most once a day per reason - and of every run,
-weekly or special, anyway, in a summary sent right after it. The consumer hears of it
-through the outside check: the service pings it only while healthy, so a `degraded` service
-goes quiet there, and an outside check that alarms is what the consumer's basic check reads.
-`/v1/packages/health` shows the status and the reason codes to anyone.
+weekly or special, anyway, in a summary sent right after it. The consumer's park check reads
+`/v1/packages/health`, which shows the status and the reason codes to anyone. The outside
+check is not for these: the service pings it while it runs, whatever its health, so that an
+alarm there means an outage of the service or the machine (since 2026-11-30; before, a
+`degraded` service went quiet there too).
 
 ## A walk through, with two MT5 files
 
@@ -189,7 +190,8 @@ hashes. `purge --apply` - if the disk is below the target - deletes the two file
   package stays unacknowledged and a receipt with the hash can follow. A hashless receipt file from
   before 2026-11-13, or one written by hand, still moves nothing, and after 14 days the package is
   `receipt_overdue`.
-- No receipt for 14 days: a Telegram message, health `degraded`, the outside check alarms.
+- No receipt for 14 days: a Telegram message and health `degraded`; the outside check does not
+  alarm, it is for outages.
 - A file in `disposable\` was changed, removed or joined by another: `purge` keeps that package
   and names the file.
 - USDJPY closes on Wednesday: it lies finished in `Files\` and goes into the next Sunday's

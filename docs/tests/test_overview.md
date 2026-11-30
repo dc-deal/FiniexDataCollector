@@ -506,7 +506,9 @@ short is finished by the next settle; purge stops at its target and does nothing
 run deletes nothing, a full purge ignores the target; purge proves every file again and keeps a
 package with an extra, missing, resized or altered file or a damaged zip, and one put into
 `disposable` by hand without a verified receipt; the remote purge is its own grant and never
-full; health names each reason; the operator is warned once a day per reason; and no route can
+full; health names each reason; the operator is warned once a day per reason; the outside check
+hears a running service even when it is degraded, because that check is for outages (operator,
+2026-11-30), and with no address there is no heartbeat; and no route can
 pack - the full list of routes is held in the test. On receipts and the pickup client: a receipt
 needs a complete download by the same token, another token's does not count; a resumed download
 counts when its ranges cover the zip, an abandoned attempt and its resumption together; the hash
